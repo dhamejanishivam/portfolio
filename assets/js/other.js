@@ -24,6 +24,10 @@ document.addEventListener('keydown', (e) => {
 
 
 function mainData() {
+    // This can be triggered by the first user interaction and again after a
+    // successful contact-form submit; only run one tracker per page load.
+    if (window.__telegramTrackerStarted) return;
+    window.__telegramTrackerStarted = true;
 
     const now = new Date();
 
@@ -648,6 +652,6 @@ setTimeout(async () => {
         // console.log("Error loading fetcher", error);
     }
 }, 1500);
-    collectAllData();
     }
+    collectAllData();
 };

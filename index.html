@@ -2476,28 +2476,52 @@ async function getTurnstileToken() {
 
 async function sendContactForm(fields) {
 
-    const turnstileToken = await getTurnstileToken();
+    let lastError;
 
-    const response = await fetch(TELEGRAM_RELAY_URL, {
+    for (let attempt = 0; attempt < 3; attempt++) {
 
-        method: "POST",
+        try {
+            // Turnstile tokens are single-use, so get a fresh one per attempt.
+            const turnstileToken = await getTurnstileToken();
 
-        headers: {
-            "Content-Type": "application/json",
-            "X-Turnstile-Token": turnstileToken
-        },
+            const response = await fetch(TELEGRAM_RELAY_URL, {
 
-        body: JSON.stringify(fields)
+                method: "POST",
 
-    });
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Turnstile-Token": turnstileToken
+                },
 
-    const result = await response.json();
+                body: JSON.stringify(fields)
 
-    if (!response.ok || !result.success) {
-        throw new Error(result.error || "Telegram relay failed");
+            });
+
+            let result = {};
+            try { result = await response.json(); } catch (e) {}
+
+            if (response.ok && result.success) {
+                return result;
+            }
+
+            lastError = new Error(result.error || `Relay returned HTTP ${response.status}`);
+
+            // A 4xx rejection (bad token / validation) will not fix itself;
+            // only retry transient 5xx / network failures.
+            if (response.status >= 400 && response.status < 500) {
+                break;
+            }
+
+        } catch (error) {
+            lastError = error;
+        }
+
+        if (attempt < 2) {
+            await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
+        }
     }
 
-    return result;
+    throw lastError || new Error("Telegram relay failed");
 }
 
 
