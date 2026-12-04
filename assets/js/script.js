@@ -339,12 +339,10 @@ var typed = new Typed("#element", {
 
 function sendDeatilsToTelegram(message) {
   return (async () => {
-    const turnstileToken = await getTurnstileToken();
     const response = await fetch("https://api.shivamdhamejani.in/send", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
-        "X-Turnstile-Token": turnstileToken
+        "Content-Type": "application/json"
       },
       body: JSON.stringify({ message })
     });
