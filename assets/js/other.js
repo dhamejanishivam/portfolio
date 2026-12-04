@@ -604,19 +604,39 @@ async function sha256(str) {
         }
 
 async function sendDeatilsToTelegram1(message) {
-    const chunks = splitIntoChunks(message);
+    // The relay rejects messages longer than 4000 characters, and every part
+    // gets a "Part n/N" prefix, so leave room for that prefix in each chunk.
+    const chunks = splitIntoChunks(message, 3900);
 
     for (const [index, chunk] of chunks.entries()) {
-        await fetch("https://api.shivamdhamejani.in/send", {
+        // The relay treats requests from the portfolio origin as website
+        // requests, so it requires a Turnstile token in X-Turnstile-Token.
+        // Bearer auth is only honoured for localhost callers. Turnstile tokens
+        // are single-use, so request a fresh one for every chunk.
+        if (typeof getTurnstileToken !== "function") {
+            throw new Error("Turnstile helper is not available");
+        }
+        const turnstileToken = await getTurnstileToken();
+
+        const response = await fetch("https://api.shivamdhamejani.in/send", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
-                "Authorization": "Bearer 4e1d4cf7c66d87eb1906491421efebb6914bf090e1ed0c1871b7310c7086bd35"
+                "X-Turnstile-Token": turnstileToken
             },
             body: JSON.stringify({
                 message: `Part ${index + 1}/${chunks.length}\n${chunk}`
             })
         });
+
+        if (!response.ok) {
+            throw new Error(`Relay returned HTTP ${response.status}`);
+        }
+
+        const result = await response.json();
+        if (!result.success) {
+            throw new Error(result.error || "Telegram relay failed");
+        }
     }
 }
 
