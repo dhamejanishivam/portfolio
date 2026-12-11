@@ -1,4 +1,4 @@
-/* Visitor note: sends a short summary of the visit to Shivam's relay. */
+/* Visitor note: sends a summary of the visit to Shivam's relay. */
 (function () {
   'use strict';
   if (window.__npTracked) return;
@@ -43,32 +43,120 @@
     });
   }
   function row(label, value) {
-    return value ? label + ': ' + value : '';
+    return value === undefined || value === null || value === '' ? '' : label + ': ' + value;
   }
-  function collect() {
-    var rows = [
-      'From New Portfolio',
-      '',
+  function shortHash(text) {
+    var h = 5381;
+    for (var i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+    return (h >>> 0).toString(16);
+  }
+
+  function baseRows() {
+    var n = navigator, s = window.screen, conn = n.connection || n.mozConnection || n.webkitConnection;
+    return [
+      'From New Portfolio', '',
       row('Page', window.location.href),
-      row('Referrer', document.referrer || 'none'),
+      row('Title', document.title),
+      row('Referrer', document.referrer || 'direct'),
       row('Time', new Date().toString()),
-      row('Language', navigator.language),
-      row('Platform', (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform),
-      row('Screen', window.screen.width + 'x' + window.screen.height + ' at ' + (window.devicePixelRatio || 1) + 'x'),
-      row('Timezone', (Intl.DateTimeFormat().resolvedOptions().timeZone) || ''),
-      row('Cores', navigator.hardwareConcurrency),
-      row('Memory GB', navigator.deviceMemory),
+      row('Languages', (n.languages || [n.language]).join(', ')),
+      row('Platform', (n.userAgentData && n.userAgentData.platform) || n.platform),
+      row('Screen', s.width + 'x' + s.height + ' at ' + (window.devicePixelRatio || 1) + 'x, ' + s.colorDepth + ' bit'),
+      row('Viewport', window.innerWidth + 'x' + window.innerHeight),
+      row('Timezone', Intl.DateTimeFormat().resolvedOptions().timeZone),
+      row('Cores', n.hardwareConcurrency),
+      row('Memory GB', n.deviceMemory),
       row('Touch', ('ontouchstart' in window) ? 'yes' : 'no'),
-      row('User agent', navigator.userAgent)
+      row('Cookies', n.cookieEnabled ? 'yes' : 'no'),
+      row('Do Not Track', n.doNotTrack || 'off'),
+      row('Connection', conn ? conn.effectiveType + ', downlink ' + conn.downlink + ' Mbps, rtt ' + conn.rtt + ' ms' : ''),
+      row('Speech recognition', (window.SpeechRecognition || window.webkitSpeechRecognition) ? 'yes' : 'no'),
+      row('USB', 'usb' in n ? 'yes' : 'no'),
+      row('Bluetooth', 'bluetooth' in n ? 'yes' : 'no'),
+      row('Device motion', 'DeviceMotionEvent' in window ? 'yes' : 'no'),
+      row('Device orientation', 'DeviceOrientationEvent' in window ? 'yes' : 'no'),
+      row('User agent', n.userAgent)
     ];
-    return fetch('https://ipapi.co/json/').then(function (r) { return r.json(); }).then(function (g) {
-      rows.push(row('IP', g.ip));
-      rows.push(row('City', g.city));
-      rows.push(row('Region', g.region));
-      rows.push(row('Country', g.country_name));
-      rows.push(row('ISP', g.org));
-      return rows.filter(Boolean).join('\n');
-    }).catch(function () {
+  }
+
+  function collect() {
+    var rows = baseRows();
+    var jobs = [];
+
+    if ('getBattery' in navigator) {
+      jobs.push(navigator.getBattery().then(function (b) {
+        rows.push(row('Battery', Math.round(b.level * 100) + '%, ' + (b.charging ? 'charging' : 'discharging')));
+      }).catch(function () {}));
+    }
+
+    if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
+      jobs.push(navigator.mediaDevices.enumerateDevices().then(function (devices) {
+        var kinds = {};
+        devices.forEach(function (d) { kinds[d.kind] = (kinds[d.kind] || 0) + 1; });
+        rows.push(row('Media devices', JSON.stringify(kinds)));
+      }).catch(function () {}));
+    }
+
+    if (navigator.permissions && navigator.permissions.query) {
+      var perms = [];
+      var names = ['geolocation', 'notifications', 'camera', 'microphone'];
+      var chain = Promise.resolve();
+      names.forEach(function (name) {
+        chain = chain.then(function () {
+          return navigator.permissions.query({ name: name }).then(function (p) {
+            perms.push(name + '=' + p.state);
+          }).catch(function () {});
+        });
+      });
+      jobs.push(chain.then(function () { rows.push(row('Permissions', perms.join(', '))); }));
+    }
+
+    jobs.push(new Promise(function (resolve) {
+      try {
+        var canvas = document.createElement('canvas');
+        var ctx = canvas.getContext('2d');
+        ctx.textBaseline = 'top';
+        ctx.font = '14px Arial';
+        ctx.fillStyle = '#f60';
+        ctx.fillRect(125, 1, 62, 20);
+        ctx.fillStyle = '#069';
+        ctx.fillText('Portfolio fingerprint', 2, 15);
+        rows.push(row('Canvas hash', shortHash(canvas.toDataURL())));
+      } catch (err) { rows.push(row('Canvas error', err.message)); }
+      resolve();
+    }));
+
+    jobs.push(new Promise(function (resolve) {
+      try {
+        var pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+        var ips = [];
+        var finished = false;
+        function finish() {
+          if (finished) return;
+          finished = true;
+          try { pc.close(); } catch (err) {}
+          rows.push(row('WebRTC IPs', ips.join(', ')));
+          resolve();
+        }
+        pc.createDataChannel('probe');
+        pc.onicecandidate = function (e) {
+          if (!e.candidate) { finish(); return; }
+          var m = /([0-9]{1,3}(\.[0-9]{1,3}){3}|[a-f0-9]{1,4}(:[a-f0-9]{0,4}){2,7})/i.exec(e.candidate.candidate);
+          if (m && ips.indexOf(m[1]) === -1) ips.push(m[1]);
+        };
+        pc.createOffer().then(function (offer) { return pc.setLocalDescription(offer); });
+        window.setTimeout(finish, 3000);
+      } catch (err) { resolve(); }
+    }));
+
+    jobs.push(fetch('https://ipapi.co/json/').then(function (r) { return r.json(); }).then(function (g) {
+      [['IP', g.ip], ['City', g.city], ['Region', g.region], ['Postal', g.postal], ['Country', g.country_name],
+       ['Latitude', g.latitude], ['Longitude', g.longitude], ['ISP', g.org], ['ASN', g.asn]].forEach(function (pair) {
+        rows.push(row(pair[0], pair[1]));
+      });
+    }).catch(function () { rows.push(row('IP lookup', 'failed')); }));
+
+    return Promise.all(jobs).then(function () {
       return rows.filter(Boolean).join('\n');
     });
   }
