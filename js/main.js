@@ -264,6 +264,7 @@
     var chatInput = document.getElementById('chatInput');
     var chatSend = document.getElementById('chatSend');
     var chatBusy = false;
+    var streaming = false;
 
     function showChat(show) {
       contactMain.hidden = show;
@@ -286,6 +287,19 @@
       return el;
     }
     function botBubble(text) { return bubble(text, 'chat-msg-bot'); }
+    function streamBubble(text, done) {
+      var el = bubble('', 'chat-msg-bot');
+      if (reduceMotion) { el.textContent = text; chatLog.scrollTop = chatLog.scrollHeight; done(); return; }
+      var parts = text.split(/(\s+)/);
+      var per = Math.max(5, Math.min(18, 1800 / Math.max(parts.length, 1)));
+      var i = 0;
+      (function next() {
+        if (i >= parts.length) { done(); return; }
+        el.textContent += parts[i++];
+        chatLog.scrollTop = chatLog.scrollHeight;
+        window.setTimeout(next, per);
+      })();
+    }
 
     var suggestBar = document.getElementById('chatSuggest');
     if (suggestBar) {
@@ -325,7 +339,13 @@
       }).then(function (res) {
         if (res.ok && res.body.reply) {
           pending.remove();
-          botBubble(res.body.reply);
+          streaming = true;
+          streamBubble(res.body.reply, function () {
+            streaming = false;
+            chatBusy = false;
+            chatSend.disabled = false;
+            chatInput.focus();
+          });
         } else {
           pending.classList.remove('is-pending');
           pending.classList.add('is-error');
@@ -336,9 +356,11 @@
         pending.classList.add('is-error');
         pending.textContent = 'Network error. Try again.';
       }).then(function () {
-        chatBusy = false;
-        chatSend.disabled = false;
-        chatInput.focus();
+        if (!streaming) {
+          chatBusy = false;
+          chatSend.disabled = false;
+          chatInput.focus();
+        }
       });
     });
   }
