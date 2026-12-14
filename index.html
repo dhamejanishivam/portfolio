@@ -48,7 +48,7 @@
 <link rel="manifest" href="/site.webmanifest">
 
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/style.css?v=20261214a">
+<link rel="stylesheet" href="/css/style.css?v=20261214b">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -451,8 +451,8 @@
         <article class="card">
           <span class="card-index">01 &middot; Email</span>
           <h3>Write to me.</h3>
-          <p><a class="email-link" href="mailto:contact.shivamdhamejani@gmail.com">contact.shivamdhamejani@gmail.com</a></p>
-          <p><a class="email-link" href="mailto:contact@shivamdhamejani.in">contact@shivamdhamejani.in</a></p>
+          <p><a class="email-link" href="mailto:contact.shivamdhamejani@gmail.com">contact.shivamdhamejani@gmail.com</a><button class="copy-btn" type="button" data-copy="contact.shivamdhamejani@gmail.com" aria-label="Copy primary email">Copy</button></p>
+          <p><a class="email-link" href="mailto:contact@shivamdhamejani.in">contact@shivamdhamejani.in</a><button class="copy-btn" type="button" data-copy="contact@shivamdhamejani.in" aria-label="Copy secondary email">Copy</button></p>
           <div class="bottom card-actions">
             <a href="mailto:contact.shivamdhamejani@gmail.com">Send email
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
@@ -565,7 +565,7 @@
     <div class="footer-right">
       <div>&copy; 2024 Shivam's AI Portfolio. Crafted with future technology.</div>
       <div><a href="https://github.com/dhamejanishivam" target="_blank" rel="noopener">GitHub</a> &middot; <a href="https://www.linkedin.com/in/shivam-dhamejani-66b461245/" target="_blank" rel="noopener">LinkedIn</a> &middot; <a href="https://www.instagram.com/shivam__dhamejani" target="_blank" rel="noopener">Instagram</a></div>
-      <div><a href="/resume.pdf" target="_blank" rel="noopener">Download resume</a></div>
+      <div><a href="/resume.pdf" target="_blank" rel="noopener">Download resume</a> &middot; Press Ctrl/Cmd + K for quick navigation</div>
     </div>
   </div>
 </footer>
@@ -617,6 +617,9 @@
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5 5 12l7 7M5 12h14"/></svg>
         </button>
         <div><span>Chatbot</span><strong>Shivam's AI</strong></div>
+        <button type="button" id="chatCopy" aria-label="Copy last answer">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        </button>
         <button type="button" id="chatClear" aria-label="Clear chat">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg>
         </button>
@@ -645,7 +648,15 @@
   </button>
 </div>
 
-<script src="/js/main.js?v=20261214a"></script>
+<div class="palette" id="palette" role="dialog" aria-modal="true" aria-label="Command palette" hidden>
+  <div class="palette-box">
+    <input type="text" id="paletteInput" placeholder="Jump to a section or run a command..." aria-label="Search commands" autocomplete="off">
+    <ul class="palette-list" id="paletteList"></ul>
+    <div class="palette-hint"><span>Enter to run</span><span>Esc to close</span><span>Ctrl/Cmd + K</span></div>
+  </div>
+</div>
+
+<script src="/js/main.js?v=20261214b"></script>
 <script src="/js/track.js?v=20261210h" defer></script>
 </body>
 </html>
